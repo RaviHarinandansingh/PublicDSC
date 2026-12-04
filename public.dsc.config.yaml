@@ -1,0 +1,12 @@
+$schema: https://aka.ms/dsc/schemas/v3/bundled/config/document.json
+metadata:
+  winget:
+    processor:
+      identifier: 'dscv3'
+resources:
+  - type: Microsoft.WinGet/Package
+    name: Obsidian
+    properties:
+      id: Obsidian.Obsidian
+      source: winget
+      useLatest: true
