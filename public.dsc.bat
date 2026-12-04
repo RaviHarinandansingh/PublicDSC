@@ -210,22 +210,35 @@ echo.
 echo [6/7] Ensuring WinGet prerequisites are available...
 echo.
 
+setlocal
+set "PSModulePath="
+
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
     "$ErrorActionPreference = 'Stop';" ^
     "$hasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue);" ^
     "$hasWingetModule = [bool](Get-Module -ListAvailable -Name Microsoft.Winget.Client);" ^
-    "$supportsAcceptLicense = (Get-Command Install-Module).Parameters.ContainsKey('AcceptLicense');" ^
     "if (-not ($hasWinget -or $hasWingetModule)) {" ^
     "  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12;" ^
-    "  Write-Output 'Install PackageProvider';" ^
-    "  Install-PackageProvider -Name NuGet -RequiredVersion 2.8.5.201 -Force -ErrorAction Stop;" ^
-    "  Write-Output 'Install PowerShellGet';" ^
-    "  Install-Module -Name PowerShellGet -AllowClobber -Force -Scope CurrentUser -ErrorAction Stop;" ^
-    "  Write-Output 'Install Microsoft.Winget.Client';" ^
-    "  if ($supportsAcceptLicense) {" ^
-    "    Install-Module -Name Microsoft.Winget.Client -Scope CurrentUser -Force -AcceptLicense -ErrorAction Stop;" ^
+    "  Import-Module PowerShellGet -ErrorAction SilentlyContinue;" ^
+    "  $installModuleCmd = Get-Command Install-Module -ErrorAction SilentlyContinue;" ^
+    "  if ($installModuleCmd) {" ^
+    "    Write-Output 'Install PackageProvider';" ^
+    "    Install-PackageProvider -Name NuGet -RequiredVersion 2.8.5.201 -Force -ErrorAction Stop;" ^
+    "    Write-Output 'Install PowerShellGet';" ^
+    "    Install-Module -Name PowerShellGet -AllowClobber -Force -Scope CurrentUser -ErrorAction Stop;" ^
+    "    $installModuleCmd = Get-Command Install-Module -ErrorAction SilentlyContinue;" ^
+    "    $supportsAcceptLicense = $installModuleCmd -and $installModuleCmd.Parameters.ContainsKey('AcceptLicense');" ^
+    "    Write-Output 'Install Microsoft.Winget.Client';" ^
+    "    if ($supportsAcceptLicense) {" ^
+    "      Install-Module -Name Microsoft.Winget.Client -Scope CurrentUser -Force -AcceptLicense -ErrorAction Stop;" ^
+    "    } else {" ^
+    "      Install-Module -Name Microsoft.Winget.Client -Scope CurrentUser -Force -ErrorAction Stop;" ^
+    "    }" ^
+    "  } elseif (Get-Command Install-PSResource -ErrorAction SilentlyContinue) {" ^
+    "    Write-Output 'Install Microsoft.Winget.Client';" ^
+    "    Install-PSResource -Name Microsoft.Winget.Client -Scope CurrentUser -TrustRepository -AcceptLicense -ErrorAction Stop;" ^
     "  } else {" ^
-    "    Install-Module -Name Microsoft.Winget.Client -Scope CurrentUser -Force -ErrorAction Stop;" ^
+    "    throw 'Install-Module (PowerShellGet) is not available.';" ^
     "  }" ^
     "}" ^
     "Import-Module Microsoft.Winget.Client -ErrorAction SilentlyContinue;" ^
@@ -242,12 +255,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
     "}"
 
 if not "%errorlevel%"=="0" (
+    endlocal
     echo.
     echo [ERROR] Unable to prepare WinGet prerequisites.
     echo.
     pause
     exit /b 1
 )
+
+endlocal
 
 echo       WinGet prerequisites are ready.
 echo.
