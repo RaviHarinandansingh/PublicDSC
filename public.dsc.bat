@@ -120,7 +120,7 @@ echo.
 echo [4/6] Extracting Microsoft DSC...
 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
-    "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath '%DSCZIP%' -DestinationPath '%DSCDIR%' -Force"
+    "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:DSCZIP, $env:DSCDIR)"
 
 if not "%errorlevel%"=="0" (
     echo.
