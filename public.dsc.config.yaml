@@ -4,9 +4,50 @@ metadata:
     processor:
       identifier: 'dscv3'
 resources:
+  - name: Winget Bootstrap
+    type: Microsoft.Windows/WindowsPowerShell
+    properties:
+      resources:
+        - name: Install Winget Prereqs
+          type: PSDesiredStateConfiguration/Script
+          properties:
+            GetScript: |
+              @{ Result = 'Bootstrap' }
+            TestScript: |
+              $hasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
+              $hasModule = [bool](Get-Module -ListAvailable -Name Microsoft.Winget.Client)
+              return ($hasWinget -or $hasModule)
+            SetScript: |
+              Write-Output "Install PackageProvider"
+              Install-PackageProvider -Name NuGet -RequiredVersion 2.8.5.201 -Force
+
+              Write-Output "Install PowerShellGet"
+              Install-Module -Name PowerShellGet -AllowClobber -Force
+
+              Write-Output "Install Microsoft.Winget.Client"
+              Install-Module -Name Microsoft.Winget.Client -Force -AcceptLicense
+
+              Import-Module Microsoft.Winget.Client -ErrorAction SilentlyContinue
+
+              if (Get-Command Repair-WinGetPackageManager -ErrorAction SilentlyContinue) {
+                  Repair-WinGetPackageManager
+              }
+
+              if (Get-Command Remove-WinGetSource -ErrorAction SilentlyContinue) {
+                  Remove-WinGetSource -Name msstore -ErrorAction SilentlyContinue
+              }
+
+              if (Get-Command Find-WinGetPackage -ErrorAction SilentlyContinue) {
+                  Find-WinGetPackage -Id "Microsoft.WindowsTerminal" -MatchOption Equals | Install-WinGetPackage
+
+                  Write-Output "Install PowerShell 7"
+                  Find-WinGetPackage -Id "Microsoft.PowerShell" -MatchOption Equals | Install-WinGetPackage
+              }
   - type: Microsoft.WinGet/Package
     name: Obsidian
     properties:
       id: Obsidian.Obsidian
       source: winget
       useLatest: true
+    dependsOn:
+      - "[resourceId('Microsoft.Windows/WindowsPowerShell', 'Winget Bootstrap')]"
